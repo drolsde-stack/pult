@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пульт Вершителя</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#06222e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="Пульт для скила Вершитель: человек пишет задачу, выбирает тип (код, документ, разбор с проверкой фактов, скил) и готовую заготовку. Приложение собирает задание, копирует его и открывает Claude. Похоже на панель быстрых команд или лаунчер задач.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f8);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe6,#1d4b5d);--mute:light-dark(#3d5c68,#9cc0cc);--hot:#ff2e7e;--hotink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px max(48px,env(safe-area-inset-bottom))}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,7vw,46px)}
+h2{font-size:20px;margin:28px 0 10px}
+.lead{color:var(--mute);margin:8px 0 18px}
+button,.btn{font:600 16px/1.2 Inter,system-ui,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button:focus-visible,.btn:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button[disabled]{opacity:.45;cursor:not-allowed}
+.main{background:var(--hot);border-color:var(--hot);color:var(--hotink)}
+.routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.routes button{flex-direction:column;align-items:flex-start;text-align:left;min-height:84px;padding:12px}
+.routes button small{font-weight:400;color:var(--mute);font-size:14px}
+.routes button[aria-pressed=true]{border-color:var(--hot);box-shadow:inset 0 0 0 2px var(--hot)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets button{min-height:44px;font-weight:400;font-size:15px;border-width:1px}
+.box{position:relative;margin-top:14px}
+textarea{width:100%;min-height:150px;font:16px/1.5 Inter,system-ui,sans-serif;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:12px 12px 12px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.row>*{flex:1 1 200px}
+#mic{flex:0 0 auto}
+#mic[data-on=true]{background:var(--hot);color:var(--hotink);border-color:var(--hot)}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.status{font-size:15px;margin-top:8px;min-height:1.4em}
+#out{white-space:pre-wrap;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+#outWrap[hidden]{display:none}
+ol.hist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ol.hist button{width:100%;justify-content:flex-start;text-align:left;font-weight:400;font-size:15px;border-width:1px}
+ol.hist span{color:var(--mute);font-size:13px;margin-inline-start:auto;flex:none}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:28px}
+summary{font-weight:600;cursor:pointer;min-height:28px}
+details li{margin:6px 0}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Пульт Вершителя</h1>
+<p class="lead">Выбери тип задачи, опиши её своими словами и передай в Claude, где работает скил «Вершитель». Чтобы надиктовать, нажми микрофон на клавиатуре.</p>
+
+<h2 id="h-route">1. Что за задача</h2>
+<div class="routes" id="routes" role="group" aria-labelledby="h-route"></div>
+<div class="presets" id="presets" aria-label="Готовые заготовки"></div>
+
+<h2 id="h-task">2. Опиши задачу</h2>
+<div class="box">
+<textarea id="task" aria-labelledby="h-task" placeholder="Например: проверь, правда ли, что в Германии с 2027 года меняется пенсионный возраст"></textarea>
+</div>
+<div class="row">
+<button id="clear" type="button">Очистить</button>
+</div>
+
+<h2>3. Запусти</h2>
+<div class="row">
+<a id="copy" class="btn main" href="claude://claude.ai/new">Скопировать и открыть Claude</a>
+</div>
+<div class="row">
+<a id="web" class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Открыть в браузере</a>
+<button id="copyOnly" type="button">Только скопировать</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<h2>Недавние задачи</h2>
+<p class="note" id="histEmpty">Пока пусто. Здесь появятся последние 10 задач, они хранятся только на этом телефоне.</p>
+<ol class="hist" id="hist"></ol>
+
+<details>
+<summary>Как это работает</summary>
+<ul>
+<li><b>Главная кнопка</b> копирует задание и пробует открыть приложение Claude с уже вписанным текстом. Если поле в Claude пустое, нажми на него и вставь текст. Отправляешь ты сам.</li>
+<li><b>Открыть в браузере</b> делает то же через сайт claude.ai, если приложение не открылось.</li>
+<li>Пульт сам не запускает скил, не ищет в интернете и ничего не отправляет от твоего имени. Всё это делает Claude в чате.</li>
+<li>Недавние задачи хранятся только на этом телефоне. Пульт работает и без интернета, но Claude нужен интернет.</li>
+</ul>
+</details>
+</main>
+
+<script>
+{
+const ROUTES=[
+ {id:'code',t:'Код',d:'написать, исправить, доработать',here:true,
+  p:['Найди и исправь ошибку: ','Напиши скрипт, который ','Объясни, что делает этот код: ']},
+ {id:'doc',t:'Документ или текст',d:'письмо, отчёт, план, инструкция',here:true,
+  p:['Напиши письмо: ','Составь план: ','Перепиши понятнее этот текст: ','Сделай краткое содержание: ']},
+ {id:'check',t:'Разбор и проверка фактов',d:'правда ли, сравнить, источники',here:false,
+  p:['Проверь, правда ли, что ','Сравни варианты и дай источники: ','Объясни простыми словами с источниками: ']},
+ {id:'skill',t:'Скил',d:'создать или улучшить скил',here:true,
+  p:['Сделай скил, который ','Улучши скил: ','Скил не срабатывает, разберись: ']}
+];
+const NAMES={code:'Код',doc:'Документ или текст',check:'Разбор с проверкой фактов (по скилу verifying-facts)',skill:'Скил (по скилу crafting-skills)'};
+const $=s=>document.getElementById(s);
+const task=$('task'),status=$('status');
+let route='check';
+const KEY='vershitel-pult-v1';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+let st=load();if(st.route&&ROUTES.some(r=>r.id===st.route))route=st.route;if(st.draft)task.value=st.draft;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function render(){
+ $('routes').innerHTML=ROUTES.map(r=>`<button type="button" data-r="${r.id}" aria-pressed="${r.id===route}">${r.t}<small>${r.d}</small></button>`).join('');
+ const cur=ROUTES.find(r=>r.id===route);
+ $('presets').innerHTML=cur.p.map((p,i)=>`<button type="button" data-p="${i}">${esc(p.replace(/[: ]+$/,''))}</button>`).join('');
+}
+function prompt(){
+ const t=task.value.trim();
+ return `Вершитель, займись.\nТип задачи: ${NAMES[route]}\nЗадача: ${t}`;
+}
+function remember(){
+ const t=task.value.trim();if(!t)return;
+ st=load();const h=(st.hist||[]).filter(x=>x.t!==t);
+ h.unshift({t,r:route,at:Date.now()});st.hist=h.slice(0,10);save(st);hist();
+}
+function hist(){
+ const h=load().hist||[];$('histEmpty').hidden=h.length>0;
+ $('hist').innerHTML=h.map((x,i)=>{const d=new Date(x.at);return `<li><button type="button" data-h="${i}">${esc(x.t.length>90?x.t.slice(0,90)+'…':x.t)}<span>${d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}</span></button></li>`}).join('');
+}
+$('routes').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;route=b.dataset.r;st=load();st.route=route;save(st);render();setLink();});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=ROUTES.find(r=>r.id===route).p[+b.dataset.p];task.value=p+task.value.replace(/^\s+/,'');task.focus();task.setSelectionRange(p.length,p.length);draft();setLink();});
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const x=(load().hist||[])[+b.dataset.h];if(!x)return;task.value=x.t;if(ROUTES.some(r=>r.id===x.r))route=x.r;render();draft();setLink();task.focus();});
+function draft(){st=load();st.draft=task.value;save(st);}
+task.addEventListener('input',draft);
+$('clear').addEventListener('click',()=>{task.value='';draft();setLink();task.focus();status.textContent='';});
+
+function setLink(){const q=encodeURIComponent(prompt());$('copy').href='claude://claude.ai/new?q='+q;$('web').href='https://claude.ai/new?q='+q;}
+task.addEventListener('input',setLink);
+function go(e,msg){
+ if(!task.value.trim()){if(e)e.preventDefault();status.textContent='Сначала опиши задачу в поле выше.';task.focus();return false;}
+ setLink();const p=prompt();remember();status.textContent=msg;
+ try{navigator.clipboard.writeText(p).catch(()=>{status.textContent='Скопировать не удалось. Выдели текст в поле и скопируй вручную.'})}catch(err){}
+ return true;
+}
+$('copy').addEventListener('click',e=>go(e,'Задание скопировано. Если Claude не открылся или поле пустое, открой Claude и вставь текст.'));
+$('web').addEventListener('click',e=>go(e,'Задание скопировано, открываю claude.ai.'));
+$('copyOnly').addEventListener('click',e=>go(e,'Задание скопировано. Открой Claude и вставь его в новый чат.'));
+
+render();hist();setLink();
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+}
+</script>
+</body>
+</html>
