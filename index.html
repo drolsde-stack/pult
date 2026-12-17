@@ -37,6 +37,16 @@ textarea{width:100%;min-height:150px;font:16px/1.5 Inter,system-ui,sans-serif;bo
 .row>*{flex:1 1 200px}
 #mic{flex:0 0 auto}
 #mic[data-on=true]{background:var(--hot);color:var(--hotink);border-color:var(--hot)}
+.phone{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}
+.phone[hidden]{display:none}
+.phone fieldset{border:0;padding:0;margin:0 0 10px}
+.phone legend{font-weight:600;margin-bottom:6px}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.checks label{display:flex;gap:8px;align-items:center;min-height:44px}
+.checks input{width:22px;height:22px;accent-color:var(--hot)}
+.fields{display:grid;gap:10px}
+.fields label{display:grid;gap:4px;font-size:15px}
+.fields input,.fields select{font:16px Inter,system-ui,sans-serif;min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0}
 .status{font-size:15px;margin-top:8px;min-height:1.4em}
 #out{white-space:pre-wrap;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
@@ -59,6 +69,24 @@ a{color:inherit}
 <h2 id="h-route">1. Что за задача</h2>
 <div class="routes" id="routes" role="group" aria-labelledby="h-route"></div>
 <div class="presets" id="presets" aria-label="Готовые заготовки"></div>
+
+<section class="phone" id="phone" hidden aria-label="Данные о телефоне">
+<fieldset><legend>Что улучшить</legend>
+<div class="checks" id="goals">
+<label><input type="checkbox" value="Батарея" checked> Батарея</label>
+<label><input type="checkbox" value="Память" checked> Память</label>
+<label><input type="checkbox" value="Скорость" checked> Скорость</label>
+<label><input type="checkbox" value="Приватность и безопасность" checked> Приватность</label>
+</div></fieldset>
+<div class="fields">
+<label>Производитель
+<select id="brand"><option>Xiaomi / Redmi / POCO</option><option>Samsung</option><option>Google Pixel</option><option>Другой</option><option value="">Не знаю</option></select></label>
+<label>Модель (Настройки → О телефоне)<input id="model" autocomplete="off" placeholder="например, Redmi Note 13"></label>
+<label>Версия Android и HyperOS/MIUI<input id="osver" autocomplete="off" placeholder="например, Android 14, HyperOS 1.0"></label>
+<label>Свободно памяти<input id="free" autocomplete="off" placeholder="например, 6 ГБ из 128"></label>
+</div>
+<p class="note">Не вписывай сюда пароли, PIN, IMEI и номера карт: они для оптимизации не нужны. Поле «Опиши задачу» ниже — для симптомов: что тормозит, что быстро садит батарею.</p>
+</section>
 
 <h2 id="h-task">2. Опиши задачу</h2>
 <div class="box">
@@ -103,9 +131,11 @@ const ROUTES=[
  {id:'check',t:'Разбор и проверка фактов',d:'правда ли, сравнить, источники',here:false,
   p:['Проверь, правда ли, что ','Сравни варианты и дай источники: ','Объясни простыми словами с источниками: ']},
  {id:'skill',t:'Скил',d:'создать или улучшить скил',here:true,
-  p:['Сделай скил, который ','Улучши скил: ','Скил не срабатывает, разберись: ']}
+  p:['Сделай скил, который ','Улучши скил: ','Скил не срабатывает, разберись: ']},
+ {id:'phone',t:'Оптимизация телефона',d:'батарея, память, скорость, приватность',here:true,
+  p:['Батарея быстро садится, особенно ','Телефон тормозит, когда ','Не хватает памяти, хочу освободить ','Проверь разрешения и подозрительные приложения: ']}
 ];
-const NAMES={code:'Код',doc:'Документ или текст',check:'Разбор с проверкой фактов (по скилу verifying-facts)',skill:'Скил (по скилу crafting-skills)'};
+const NAMES={code:'Код',doc:'Документ или текст',check:'Разбор с проверкой фактов (по скилу verifying-facts)',skill:'Скил (по скилу crafting-skills)',phone:'Оптимизация телефона (агент-диагност)'};
 const $=s=>document.getElementById(s);
 const task=$('task'),status=$('status');
 let route='check';
@@ -118,14 +148,27 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function render(){
  $('routes').innerHTML=ROUTES.map(r=>`<button type="button" data-r="${r.id}" aria-pressed="${r.id===route}">${r.t}<small>${r.d}</small></button>`).join('');
  const cur=ROUTES.find(r=>r.id===route);
+ $('phone').hidden=route!=='phone';
  $('presets').innerHTML=cur.p.map((p,i)=>`<button type="button" data-p="${i}">${esc(p.replace(/[: ]+$/,''))}</button>`).join('');
+}
+const PHONE_RULES=`Работай как агент оптимизации телефона, по шагам:
+1. Диагностика. Если данных о телефоне не хватает, спроси. Попроси скриншоты: Настройки → О телефоне; Батарея (расход по приложениям); Хранилище; список приложений с доступом к геоданным, камере, микрофону.
+2. План. Дай список действий, отсортированный по пользе, для каждого: что даст, риск, как откатить, точный путь в настройках для моей модели и версии прошивки. Названия пунктов в HyperOS/MIUI отличаются по версиям: если не уверен в пути, скажи об этом и предложи найти через поиск в настройках.
+3. Только проверенное: указывай источники (support.google.com, официальная поддержка производителя). Отделяй факты от догадок. Мифы (например, «чистильщики» и «ускорители» памяти, закрытие всех приложений из недавних) отмечай как мифы со ссылкой.
+4. Безопасность: ничего не делай за меня; не советуй ставить сторонние «оптимизаторы», root, разблокировку загрузчика и отключение защиты (Google Play Защита, проверка приложений). Перед удалением приложений и данных напомни про резервную копию. Не проси пароли, PIN, коды из SMS, IMEI и номера карт.
+5. После каждого блока шагов спроси, что получилось, и проверь результат по новым скриншотам.`;
+function phoneInfo(){
+ const g=[...document.querySelectorAll('#goals input:checked')].map(x=>x.value);
+ const f=[['Производитель',$('brand').value||'не знаю'],['Модель',$('model').value.trim()],['Версия Android/прошивки',$('osver').value.trim()],['Свободно памяти',$('free').value.trim()]];
+ return `Цели: ${g.length?g.join(', '):'не выбраны, спроси меня'}\n`+f.map(([k,v])=>`${k}: ${v||'не указано'}`).join('\n');
 }
 function prompt(){
  const t=task.value.trim();
+ if(route==='phone')return `Вершитель, займись.\nТип задачи: ${NAMES[route]}\n${phoneInfo()}\nСимптомы и пожелания: ${t||'нет, проведи общую проверку'}\n\n${PHONE_RULES}`;
  return `Вершитель, займись.\nТип задачи: ${NAMES[route]}\nЗадача: ${t}`;
 }
 function remember(){
- const t=task.value.trim();if(!t)return;
+ const t=task.value.trim()||(route==='phone'?'Общая проверка телефона':'');if(!t)return;
  st=load();const h=(st.hist||[]).filter(x=>x.t!==t);
  h.unshift({t,r:route,at:Date.now()});st.hist=h.slice(0,10);save(st);hist();
 }
@@ -138,12 +181,17 @@ $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');i
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const x=(load().hist||[])[+b.dataset.h];if(!x)return;task.value=x.t;if(ROUTES.some(r=>r.id===x.r))route=x.r;render();draft();setLink();task.focus();});
 function draft(){st=load();st.draft=task.value;save(st);}
 task.addEventListener('input',draft);
+const PF=['brand','model','osver'];
+PF.forEach(id=>{if(st.phone&&st.phone[id]!=null)$(id).value=st.phone[id];});
+if(st.goals)document.querySelectorAll('#goals input').forEach(x=>x.checked=st.goals.includes(x.value));
+$('phone').addEventListener('input',()=>{st=load();st.phone={};PF.forEach(id=>st.phone[id]=$(id).value);st.goals=[...document.querySelectorAll('#goals input:checked')].map(x=>x.value);save(st);setLink();});
+$('phone').addEventListener('change',()=>$('phone').dispatchEvent(new Event('input')));
 $('clear').addEventListener('click',()=>{task.value='';draft();setLink();task.focus();status.textContent='';});
 
 function setLink(){const q=encodeURIComponent(prompt());$('copy').href='claude://claude.ai/new?q='+q;$('web').href='https://claude.ai/new?q='+q;}
 task.addEventListener('input',setLink);
 function go(e,msg){
- if(!task.value.trim()){if(e)e.preventDefault();status.textContent='Сначала опиши задачу в поле выше.';task.focus();return false;}
+ if(!task.value.trim()&&route!=='phone'){if(e)e.preventDefault();status.textContent='Сначала опиши задачу в поле выше.';task.focus();return false;}
  setLink();const p=prompt();remember();status.textContent=msg;
  try{navigator.clipboard.writeText(p).catch(()=>{status.textContent='Скопировать не удалось. Выдели текст в поле и скопируй вручную.'})}catch(err){}
  return true;
