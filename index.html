@@ -53,6 +53,10 @@ a{color:inherit}
 <main>
 <h1>Пульт Вершителя</h1>
 <p class="lead">Выбери тип задачи, опиши её своими словами и передай в Claude, где работает скил «Вершитель». Чтобы надиктовать, нажми микрофон на клавиатуре.</p>
+<div class="row">
+<a id="limits" class="btn" href="https://claude.ai/settings/usage" target="_blank" rel="noopener">Мои лимиты Claude</a>
+</div>
+<p class="note">Откроется страница расхода в Claude. Если откроется другая, зайди в Настройки → Использование (Settings → Usage). Пульт сам лимиты не видит.</p>
 
 <h2 id="h-route">1. Что за задача</h2>
 <div class="routes" id="routes" role="group" aria-labelledby="h-route"></div>
@@ -75,11 +79,6 @@ a{color:inherit}
 <button id="copyOnly" type="button">Только скопировать</button>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
-<div class="row">
-<a id="limits" class="btn" href="https://claude.ai/settings/usage" target="_blank" rel="noopener">Мои лимиты Claude</a>
-</div>
-<p class="note">Откроется страница расхода в Claude. Если откроется другая, зайди в Настройки → Использование (Settings → Usage). Пульт сам лимиты не видит.</p>
-
 <h2>Недавние задачи</h2>
 <p class="note" id="histEmpty">Пока пусто. Здесь появятся последние 10 задач, они хранятся только на этом телефоне.</p>
 <ol class="hist" id="hist"></ol>
